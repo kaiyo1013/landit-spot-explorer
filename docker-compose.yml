@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-landit}
+      POSTGRES_USER: ${POSTGRES_USER:-landit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-landit}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./api
+    environment:
+      PORT: 3001
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${POSTGRES_DB:-landit}
+      DATABASE_USER: ${POSTGRES_USER:-landit}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-landit}
+      SEED_FILE_PATH: /app/seed/landit_coding_test_seed.csv
+    ports:
+      - "${API_PORT:-3001}:3001"
+    volumes:
+      - ./api/src:/app/src
+      - ./api/seed:/app/seed:ro
+      - api-node-modules:/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:3001}
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - ./web/src:/app/src
+      - web-node-modules:/app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:
+  api-node-modules:
+  web-node-modules:
+
